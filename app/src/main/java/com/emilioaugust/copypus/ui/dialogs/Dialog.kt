@@ -149,7 +149,6 @@ fun AlertDialogForClearAll(
             TextButton(onClick = { onConfirmation(deleteFavorites) }) {
                 Text(
                     stringResource(R.string.yes_delete),
-                    modifier = Modifier.clickable {  },
                     color = MaterialTheme.colorScheme.error
                 )
             }
