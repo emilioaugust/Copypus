@@ -15,9 +15,9 @@ class ClipboardRepository(context: Context, private val dao: ClipboardDao) {
     }
 
     fun getAllItems() = dao.getAllItems()
-
     fun getAllImages() = dao.getAllImages()
     fun getAllFavorites() = dao.getAllFavorites()
+    fun getHiddenItems() = dao.getHiddenItems()
 
     suspend fun getImageByHash(imageHash: String): ClipboardItem? = dao.getImageByHash(imageHash)
     suspend fun saveItem(text: String) {
@@ -47,6 +47,17 @@ class ClipboardRepository(context: Context, private val dao: ClipboardDao) {
     suspend fun clearAll() = dao.clearAll()
 
     suspend fun clearAllImages() = dao.clearAllImages()
+
+    suspend fun clearAllExceptFavorites() {
+        dao.clearAllExceptFavorites()
+        refreshWidget()
+    }
+
+    suspend fun clearAllExceptFavoritesImages() {
+        dao.clearAllExceptFavoritesImages()
+        refreshWidget()
+    }
+
     suspend fun updateFavorite(id: Long, isFavorite: Boolean) {
         dao.updateFavorite(id, isFavorite)
     }
@@ -62,6 +73,10 @@ class ClipboardRepository(context: Context, private val dao: ClipboardDao) {
         dao.updateItem(item)
     }
 
+    suspend fun unhideAll() {
+        dao.unhideAll()
+    }
+
     suspend fun getAllItemsForBackup(): List<ClipboardItem> {
         return dao.getAllItemsForBackup()
     }
@@ -70,4 +85,7 @@ class ClipboardRepository(context: Context, private val dao: ClipboardDao) {
         return dao.insertForBackup(item)
     }
 
+    suspend fun toggleHidden(item: ClipboardItem) {
+        dao.updateHidden(item.id, !item.isHidden)
+    }
 }
