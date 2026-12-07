@@ -2,6 +2,7 @@ package com.emilioaugust.copypus.service
 
 import android.accessibilityservice.AccessibilityService
 import android.app.ActivityOptions
+import android.content.ClipDescription
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -15,6 +16,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import com.emilioaugust.copypus.R
@@ -26,6 +29,7 @@ import com.emilioaugust.copypus.data.repository.SnippetRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlin.collections.emptySet
 
 object ServiceLocator {
     @Volatile private var initialized = false
@@ -48,6 +52,15 @@ object ServiceLocator {
 }
 
 class ClipboardAccessibilityService : AccessibilityService() {
+
+    private val defaultLauncherPackage: String? by lazy {
+        val intent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+        }
+        packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val repository: ClipboardRepository
         get() {
@@ -70,6 +83,10 @@ class ClipboardAccessibilityService : AccessibilityService() {
 
     private val pendingReplacements = mutableMapOf<String, Runnable>()
 
+    private val settingsDataStore by lazy { SettingsDataStore(this) }
+
+    @Volatile
+    private var excludedPackagesSet: Set<String> = emptySet()
 
 
     private val handler = Handler(Looper.getMainLooper())
@@ -118,22 +135,45 @@ class ClipboardAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        Log.d(TAG, "Accessibility service connected")
 
         copyLabel = getString(android.R.string.copy).lowercase()
         cutLabel = getString(android.R.string.cut).lowercase()
 
         ClipboardForegroundService.start(this)
-        Log.d(TAG, "Foreground service start requested")
 
+        scope.launch {
+            settingsDataStore.excludedPackagesFlow.collect { exclusions ->
+                excludedPackagesSet = exclusions
+            }
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
 
-        val pkg = event.packageName?.toString()
+        val pkg = event.packageName?.toString() ?: return
 
         if (pkg == packageName) return
+
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val isLauncher = pkg == defaultLauncherPackage
+            val isSystemUi = pkg == "com.android.systemui"
+            val isRealApp = isRealApp(pkg)
+
+            if (!isLauncher && !isSystemUi && isRealApp) {
+                scope.launch {
+                    settingsDataStore.setLastActivePackage(pkg)
+                }
+            }
+        }
+
+        if (pkg != null && pkg in excludedPackagesSet) {
+            cancelPendingSave()
+            lastSelectedText = null
+            lastSelectedPackage = null
+            lastSelectedAt = 0L
+            return
+        }
 
         scope.launch {
             if (!isMonitoringEnabled()) {
@@ -215,7 +255,6 @@ class ClipboardAccessibilityService : AccessibilityService() {
                     }
                     isReplacingText = true
                     val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                    Log.d(TAG, "Snippet replace '$snippetKey' -> ok=$ok")
                     handler.postDelayed({ isReplacingText = false }, 300L)
                 } catch (e: Exception) {
                     isReplacingText = false
@@ -231,7 +270,6 @@ class ClipboardAccessibilityService : AccessibilityService() {
                 ServiceLocator.init(applicationContext)
                 ServiceLocator.snippetRepository.findValueByKey(key)
             } catch (e: Exception) {
-                Log.e(TAG, "loadSnippetValue($key) failed", e)
                 null
             }
         }
@@ -523,9 +561,9 @@ class ClipboardAccessibilityService : AccessibilityService() {
 
         scope.launch {
             try {
-                if (!isMonitoringEnabled()) {
-                    return@launch
-                }
+                if (!isMonitoringEnabled()) return@launch
+
+                if (isClipboardSensitive()) return@launch
 
                 repository.insertItem(
                     ClipboardItem(
@@ -541,8 +579,6 @@ class ClipboardAccessibilityService : AccessibilityService() {
                         Toast.LENGTH_SHORT
                     ).show()
                 }
-
-                Log.d(TAG, "Saved (${text.length}): ${text.take(40)}…")
 
             } catch (e: Exception) {
                 Log.e(TAG, "save failed", e)
@@ -568,6 +604,41 @@ class ClipboardAccessibilityService : AccessibilityService() {
                 .first()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to check monitoring state", e)
+            false
+        }
+    }
+
+    private fun isRealApp(packageName: String): Boolean {
+        val hasLaunchIntent = packageManager.getLaunchIntentForPackage(packageName) != null
+
+        val isSystemApp = try {
+            val appInfo = packageManager.getApplicationInfo(packageName, 0)
+            (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+        } catch (e: PackageManager.NameNotFoundException) {
+            false
+        }
+
+        val isExcluded = packageName in excludedPackagesSet
+
+        return hasLaunchIntent || !isSystemApp || isExcluded
+    }
+
+    private fun isClipboardSensitive(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return false
+        }
+
+        return try {
+            val clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE)
+                    as android.content.ClipboardManager
+            val description = clipboardManager.primaryClipDescription
+
+            description?.extras?.getBoolean(
+                ClipDescription.EXTRA_IS_SENSITIVE,
+                false
+            ) ?: false
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to check clipboard sensitivity", e)
             false
         }
     }
