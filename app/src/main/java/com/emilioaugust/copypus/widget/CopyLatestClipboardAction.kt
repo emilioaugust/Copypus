@@ -67,7 +67,6 @@ class CopyLatestClipboardAction : ActionCallback {
                     val file = File(path)
 
                     if (!file.isFile || !file.canRead()) {
-                        Log.e("CopyLatestAction", "Image not readable: $path")
                         showMessage(context, context.getString(R.string.couldn_t_find_image_path))
                         return
                     }
@@ -90,7 +89,6 @@ class CopyLatestClipboardAction : ActionCallback {
                 }
 
                 else -> {
-                    Log.e("CopyLatestAction", "Unknown type: ${item.type}")
                     showMessage(context, context.getString(R.string.unknown_type))
                 }
             }
