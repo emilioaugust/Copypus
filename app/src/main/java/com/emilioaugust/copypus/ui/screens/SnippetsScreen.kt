@@ -49,8 +49,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -60,12 +62,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -78,11 +82,15 @@ import com.emilioaugust.copypus.data.entity.SnippetEntity
 import com.emilioaugust.copypus.data.repository.SnippetRepository
 import com.emilioaugust.copypus.data.viewmodel.SnippetViewModel
 import com.emilioaugust.copypus.utils.formatTime
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SnippetsScreen(snippetViewModel: SnippetViewModel, onBack: () -> Unit) {
+    val context = LocalContext.current
+
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val snippetsItems by snippetViewModel.items.collectAsState()
     var showAddSnippetViewer by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<SnippetEntity?>(null) }
@@ -95,7 +103,10 @@ fun SnippetsScreen(snippetViewModel: SnippetViewModel, onBack: () -> Unit) {
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.snippets), color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold) },
                 actions = {
-                    ClipboardTopBarMenu(onClearAll = {
+                    ClipboardTopBarMenu(
+                        text = stringResource(R.string.clear_all_btn),
+                        icon = Icons.Default.Delete,
+                        onDropdownClick = {
                             snippetViewModel.clearAll()
                         }
                     )
@@ -118,7 +129,7 @@ fun SnippetsScreen(snippetViewModel: SnippetViewModel, onBack: () -> Unit) {
                 },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color.White,
-                modifier = Modifier.offset(y = (-16).dp)
+                modifier = Modifier.offset(y = (-16).dp).padding(top = 16.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
@@ -166,6 +177,17 @@ fun SnippetsScreen(snippetViewModel: SnippetViewModel, onBack: () -> Unit) {
                             item = item,
                             onDelete = {
                                 snippetViewModel.deleteSnippet(item)
+                                scope.launch {
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = context.getString(R.string.snippet_deleted),
+                                        actionLabel = context.getString(R.string.undo_text),
+                                        duration = SnackbarDuration.Short
+                                    )
+
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        snippetViewModel.restoreSnippet(item)
+                                    }
+                                }
                             },
                             onLongClick = {
                                 editingItem = item
