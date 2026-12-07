@@ -23,6 +23,7 @@ import com.emilioaugust.copypus.data.datastore.SettingsDataStore
 import com.emilioaugust.copypus.data.viewmodel.SettingsViewModel
 import com.emilioaugust.copypus.data.viewmodel.SettingsViewModelFactory
 import com.emilioaugust.copypus.data.viewmodel.SnippetViewModel
+import com.emilioaugust.copypus.service.ClipboardGuard
 import com.emilioaugust.copypus.utils.ImageClipboardSaver
 import com.emilioaugust.copypus.ui.screens.MainScreen
 import com.emilioaugust.copypus.ui.theme.ClipboardTheme
@@ -38,6 +39,7 @@ class MainActivity : ComponentActivity() {
     private val snippetViewModel: SnippetViewModel by viewModels()
     private val settingsViewModel: SettingsViewModel by viewModels {
         SettingsViewModelFactory(
+            application,
             SettingsDataStore(applicationContext)
         )
     }
@@ -86,17 +88,20 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch {
-            settingsViewModel.autoDelete.first().let { option ->
-                viewModel.cleanupOldItems(option)
-            }
+            val option = settingsDataStore.autoDelete.first()
+
+            viewModel.cleanupOldItems(option)
+
             delay(250)
 
             val pausedUntil = settingsDataStore.pausedUntilFlow.first()
             if (pausedUntil != 0L && System.currentTimeMillis() > pausedUntil) {
                 settingsDataStore.setMonitoringEnabled(true)
             }
-            val monitoringEnabled = settingsDataStore.monitoringEnabledFlow.first()
-            if (!monitoringEnabled) return@launch
+
+            if (!ClipboardGuard.isClipboardReadAllowed(this@MainActivity, settingsDataStore)) {
+                return@launch
+            }
 
             clipboardHelper.getCurrentClipboardData()
                 ?.let { data ->
