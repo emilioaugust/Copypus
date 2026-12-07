@@ -13,6 +13,7 @@ import com.emilioaugust.copypus.data.database.AppDatabase
 import com.emilioaugust.copypus.data.datastore.SettingsDataStore
 import com.emilioaugust.copypus.data.entity.ClipboardItem
 import com.emilioaugust.copypus.data.repository.ClipboardRepository
+import com.emilioaugust.copypus.service.ClipboardGuard
 import com.emilioaugust.copypus.utils.ImageClipboardSaver
 import com.emilioaugust.copypus.utils.LocaleHelper
 import com.emilioaugust.copypus.widget.ClipboardWidget
@@ -26,6 +27,7 @@ import kotlinx.coroutines.withContext
 class SaveClipboardActivity : ComponentActivity() {
 
     private lateinit var repository: ClipboardRepository
+    private lateinit var settingsDataStore: SettingsDataStore
 
     companion object {
         const val EXTRA_FROM_ACCESSIBILITY =
@@ -67,6 +69,7 @@ class SaveClipboardActivity : ComponentActivity() {
                 .getInstance(applicationContext)
                 .clipboardDao()
         )
+        settingsDataStore = SettingsDataStore(applicationContext)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -83,6 +86,15 @@ class SaveClipboardActivity : ComponentActivity() {
     }
 
     private suspend fun saveClipboard() {
+        if (!ClipboardGuard.isClipboardReadAllowed(
+                this@SaveClipboardActivity,
+                settingsDataStore
+            )
+        ) {
+            Log.d(TAG, "Blocked by ClipboardGuard")
+            return
+        }
+
         val monitoringEnabled = SettingsDataStore(applicationContext)
             .monitoringEnabledFlow
             .first()
@@ -101,7 +113,8 @@ class SaveClipboardActivity : ComponentActivity() {
             val clip = clipboardManager.primaryClip
                 ?: return
 
-            if (clip.itemCount <= 0) {
+            if (clip == null || clip.itemCount <= 0) {
+                showEmptyClipboardToast()
                 return
             }
 
@@ -199,6 +212,16 @@ class SaveClipboardActivity : ComponentActivity() {
 
     private suspend fun updateClipboardWidget() {
         ClipboardWidget().updateAll(applicationContext)
+    }
+
+    private suspend fun showEmptyClipboardToast() {
+        withContext(Dispatchers.Main) {
+            Toast.makeText(
+                this@SaveClipboardActivity,
+                getString(R.string.clipboard_is_empty_nothing_to_save),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
     }
 }
 
