@@ -28,6 +28,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val favoriteItems = repository.getAllFavorites().stateIn(scope = viewModelScope,
         started = SharingStarted.WhileSubscribed((5000)), initialValue = emptyList())
 
+    val hiddenItems = repository.getHiddenItems().stateIn(scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000), initialValue = emptyList())
+
     fun saveText(text: String) {
         if (text.isBlank()) return
         if (text == lastSavedText) return
@@ -78,23 +81,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun cleanupOldItems(option: AutoDeleteOption) {
+    suspend fun cleanupOldItems(option: AutoDeleteOption) {
         if (option == AutoDeleteOption.NEVER) {
             return
         }
+        val currentTime = System.currentTimeMillis()
+        val deleteBefore = currentTime - option.toMillis()
+        repository.deleteOldItems(deleteBefore)
+    }
+
+    fun clearAll(deleteFavorites: Boolean = false) {
         viewModelScope.launch {
-            val currentTime = System.currentTimeMillis()
-            val deleteBefore = currentTime - option.toMillis()
-            repository.deleteOldItems(deleteBefore)
+            if (deleteFavorites) {
+                repository.clearAll()
+            } else {
+                repository.clearAllExceptFavorites()
+            }
         }
     }
 
-    fun clearAll() {
-        viewModelScope.launch { repository.clearAll() }
+    fun clearAllImages(deleteFavorites: Boolean = false) {
+        viewModelScope.launch {
+            if (deleteFavorites) {
+                repository.clearAllImages()
+            } else {
+                repository.clearAllExceptFavoritesImages()
+            }
+        }
     }
 
-    fun clearAllImages() {
-        viewModelScope.launch { repository.clearAllImages() }
+    fun unhideAll() {
+        viewModelScope.launch {
+            repository.unhideAll()
+        }
     }
 
     fun toggleFavorite(item: ClipboardItem) {
@@ -105,6 +124,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 id = item.id,
                 isFavorite = !item.isFavorite
             )
+        }
+    }
+
+    fun toggleHidden(item: ClipboardItem) {
+        viewModelScope.launch {
+            repository.toggleHidden(item)
         }
     }
 
