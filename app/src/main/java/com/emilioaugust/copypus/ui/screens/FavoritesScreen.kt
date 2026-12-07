@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.HideSource
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -46,7 +48,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.emilioaugust.copypus.R
 import com.emilioaugust.copypus.ClipboardManagerHelper
+import com.emilioaugust.copypus.data.entity.ClipboardItem
 import com.emilioaugust.copypus.data.viewmodel.MainViewModel
+import com.emilioaugust.copypus.ui.EditSheet
+import com.emilioaugust.copypus.ui.dialogs.AlertDialogForHide
 import com.emilioaugust.copypus.utils.formatSectionTitle
 import kotlinx.coroutines.launch
 import kotlin.collections.component1
@@ -65,6 +70,10 @@ fun FavoritesScreen(viewModel: MainViewModel) {
         val textMatch = item.text?.contains(searchQuery, ignoreCase = true)
         textMatch == true
     }
+    var editingItem by remember { mutableStateOf<ClipboardItem?>(null) }
+    var openAlertDialog by remember { mutableStateOf(false) }
+    var bookmarkToHide by remember { mutableStateOf<ClipboardItem?>(null) }
+
     val groupedItems = filteredItems.groupBy { formatSectionTitle(it.timestamp, context) }
     val clipboardHelper = remember { ClipboardManagerHelper(context.applicationContext) }
 
@@ -197,11 +206,61 @@ fun FavoritesScreen(viewModel: MainViewModel) {
                                         }
                                     }
                                 },
-                                onLongClick = {}
+                                onLongClick = {
+                                    if (item.type == "TEXT") {
+                                        editingItem = item
+                                    }
+                                },
+                                onHide = {
+                                    openAlertDialog = true
+                                    bookmarkToHide = item
+                                }
                             )
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if(openAlertDialog) {
+        AlertDialogForHide(
+            onDismissRequest = { openAlertDialog = false },
+            onConfirmation = {
+                viewModel.toggleHidden(bookmarkToHide!!)
+                openAlertDialog = false
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.copied_item_hidden),
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            dialogTitle = stringResource(R.string.do_you_really_want_to_hide_this),
+            icon = Icons.Default.HideSource
+        )
+    }
+
+    editingItem?.let { item ->
+        if (item.type == "TEXT" && item.text != null) {
+            ModalBottomSheet(
+                onDismissRequest = {
+                    editingItem = null
+                },
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            ) {
+                EditSheet(
+                    initialText = item.text,
+                    onDismiss = {
+                        editingItem = null
+                    },
+                    onSave = { newText ->
+                        viewModel.updateItem(
+                            item.copy(text = newText)
+                        )
+                        editingItem = null
+                    }
+                )
             }
         }
     }
