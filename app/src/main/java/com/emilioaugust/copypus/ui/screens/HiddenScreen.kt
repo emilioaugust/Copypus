@@ -47,7 +47,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Card
@@ -442,8 +441,7 @@ fun HiddenScreen(
                     Toast.LENGTH_SHORT
                 ).show()
             },
-            dialogTitle = stringResource(R.string.are_you_sure),
-            dialogText = stringResource(R.string.do_you_really_want_to_unhide_this),
+            dialogTitle = stringResource(R.string.do_you_really_want_to_hide_this),
             icon = Icons.Default.HideSource,
             yesBtn = stringResource(R.string.yes_unhide)
         )
