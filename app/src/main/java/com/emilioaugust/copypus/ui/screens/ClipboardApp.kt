@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.HideSource
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreHoriz
@@ -75,6 +76,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -96,6 +98,8 @@ import com.emilioaugust.copypus.ClipboardManagerHelper
 import com.emilioaugust.copypus.ui.EditSheet
 import com.emilioaugust.copypus.ui.ManualEntrySheet
 import com.emilioaugust.copypus.ui.MultiPasteSheet
+import com.emilioaugust.copypus.ui.dialogs.AlertDialogForClearAll
+import com.emilioaugust.copypus.ui.dialogs.AlertDialogForHide
 import com.emilioaugust.copypus.utils.ClipboardType
 import com.emilioaugust.copypus.utils.detectClipboardType
 import com.emilioaugust.copypus.utils.formatSectionTitle
@@ -119,8 +123,13 @@ fun ClipboardApp(viewModel: MainViewModel) {
     val clipboardHelper = remember { ClipboardManagerHelper(context.applicationContext) }
     val groupedItems = filteredItems.groupBy { formatSectionTitle(it.timestamp, context) }
     var editingItem by remember { mutableStateOf<ClipboardItem?>(null) }
+
     val snackbarHostState = remember { SnackbarHostState() }
     var currentSheet by remember { mutableStateOf(AddSheet.NONE) }
+    var openAlertDialog by remember { mutableStateOf(false) }
+    var showClearDialog by remember { mutableStateOf(false) }
+    var bookmarkToHide by remember { mutableStateOf<ClipboardItem?>(null) }
+
     val scope = rememberCoroutineScope()
 
     DisposableEffect(Unit) {
@@ -147,14 +156,11 @@ fun ClipboardApp(viewModel: MainViewModel) {
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.topbar_copypus), color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold) },
                 actions = {
-                    ClipboardTopBarMenu(onClearAll = {
-                        viewModel.clearAll()
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.it_s_empty_text),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    })
+                    ClipboardTopBarMenu(
+                        text = stringResource(R.string.clear_all_btn),
+                        icon = Icons.Default.Delete,
+                        onDropdownClick = { showClearDialog = true }
+                    )
                 },
                 navigationIcon = {
                     ClipboardAddMenu(
@@ -293,6 +299,10 @@ fun ClipboardApp(viewModel: MainViewModel) {
                                             editingItem = item
                                         }
                                     },
+                                    onHide = {
+                                        openAlertDialog = true
+                                        bookmarkToHide = item
+                                    }
                                 )
                             }
                         }
@@ -303,7 +313,6 @@ fun ClipboardApp(viewModel: MainViewModel) {
     }
 
     editingItem?.let { item ->
-
         if (item.type == "TEXT" && item.text != null) {
             ModalBottomSheet(
                 onDismissRequest = {
@@ -328,6 +337,40 @@ fun ClipboardApp(viewModel: MainViewModel) {
         }
     }
 
+    if(openAlertDialog) {
+        AlertDialogForHide(
+            onDismissRequest = { openAlertDialog = false },
+            onConfirmation = {
+                viewModel.toggleHidden(bookmarkToHide!!)
+                openAlertDialog = false
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.copied_item_hidden),
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            dialogTitle = stringResource(R.string.do_you_really_want_to_hide_this),
+            icon = Icons.Default.HideSource
+        )
+    }
+
+    if(showClearDialog) {
+        AlertDialogForClearAll(
+            onDismissRequest = { showClearDialog = false },
+            onConfirmation = { deleteFavorites ->
+                viewModel.clearAll(deleteFavorites)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.it_s_empty_text),
+                    Toast.LENGTH_SHORT
+                ).show()
+                showClearDialog = false
+            },
+            dialogTitle = stringResource(R.string.are_you_sure),
+            icon = Icons.Default.Delete
+        )
+    }
+
     when(currentSheet) {
         AddSheet.MANUAL -> {
             ModalBottomSheet(
@@ -335,7 +378,10 @@ fun ClipboardApp(viewModel: MainViewModel) {
                     currentSheet = AddSheet.NONE
                 },
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                sheetState = rememberModalBottomSheetState(
+                    skipPartiallyExpanded = true
+                )
             ) {
                 ManualEntrySheet(
                     onDismiss = { currentSheet = AddSheet.NONE },
@@ -353,7 +399,10 @@ fun ClipboardApp(viewModel: MainViewModel) {
                     currentSheet = AddSheet.NONE
                 },
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                sheetState = rememberModalBottomSheetState(
+                    skipPartiallyExpanded = true
+                )
             ) {
                 MultiPasteSheet(
                     onDismiss = { currentSheet = AddSheet.NONE },
@@ -372,10 +421,19 @@ fun ClipboardApp(viewModel: MainViewModel) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ClipboardItemCard(item: ClipboardItem, onCopy: () -> Unit, onFavorite: () -> Unit,
-                      onDelete: () -> Unit, onLongClick: () -> Unit) {
+fun ClipboardItemCard(
+    item: ClipboardItem,
+    onCopy: () -> Unit,
+    onFavorite: () -> Unit,
+    onDelete: () -> Unit,
+    onLongClick: () -> Unit,
+    onHide: () -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
     var showImageViewer by remember { mutableStateOf(false) }
+
+    var textLineCount by remember { mutableStateOf(0) }
+
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             when(value) {
@@ -391,6 +449,7 @@ fun ClipboardItemCard(item: ClipboardItem, onCopy: () -> Unit, onFavorite: () ->
             }
         }
     )
+
     val type = if (item.type == "IMAGE") {
         ClipboardType.IMAGE
     } else {
@@ -451,7 +510,8 @@ fun ClipboardItemCard(item: ClipboardItem, onCopy: () -> Unit, onFavorite: () ->
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer)
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
         ) {
             Row(
                 modifier = Modifier
@@ -466,9 +526,10 @@ fun ClipboardItemCard(item: ClipboardItem, onCopy: () -> Unit, onFavorite: () ->
                         modifier = Modifier
                             .size(64.dp)
                             .clip(MaterialTheme.shapes.small)
-                            .clickable {
-                                showImageViewer = true
-                            },
+                            .combinedClickable(
+                                onClick = { showImageViewer = true },
+                                onLongClick = onHide
+                            ),
                         contentScale = ContentScale.Crop
                     )
                 } else {
@@ -477,23 +538,16 @@ fun ClipboardItemCard(item: ClipboardItem, onCopy: () -> Unit, onFavorite: () ->
                             .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.secondaryContainer)
                             .combinedClickable(
-                                onClick = {},
+                                onClick = onHide,
                                 onLongClick = onLongClick
                             )
                     ) {
                         Icon(
                             imageVector = when (type) {
-                                ClipboardType.LINK ->
-                                    Icons.Default.Link
-
-                                ClipboardType.CODE ->
-                                    Icons.Default.Code
-
-                                ClipboardType.TEXT ->
-                                    Icons.Default.TextFields
-
-                                ClipboardType.IMAGE ->
-                                    Icons.Default.Image
+                                ClipboardType.LINK -> Icons.Default.Link
+                                ClipboardType.CODE -> Icons.Default.Code
+                                ClipboardType.TEXT -> Icons.Default.TextFields
+                                ClipboardType.IMAGE -> Icons.Default.Image
                             },
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onTertiary,
@@ -504,19 +558,18 @@ fun ClipboardItemCard(item: ClipboardItem, onCopy: () -> Unit, onFavorite: () ->
                     }
                 }
 
-                Spacer(
-                    modifier = Modifier.width(6.dp)
-                )
+                Spacer(modifier = Modifier.width(6.dp))
 
-                Column(modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 8.dp)
-                    .animateContentSize(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        )
-                    ),
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp)
+                        .animateContentSize(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            )
+                        ),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     if (item.type == "TEXT") {
@@ -530,6 +583,9 @@ fun ClipboardItemCard(item: ClipboardItem, onCopy: () -> Unit, onFavorite: () ->
                                     else
                                         TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.bodyLarge,
+                                    onTextLayout = { textLayoutResult ->
+                                        textLineCount = textLayoutResult.lineCount
+                                    }
                                 )
                             }
                         }
@@ -546,7 +602,10 @@ fun ClipboardItemCard(item: ClipboardItem, onCopy: () -> Unit, onFavorite: () ->
                                 modifier = Modifier.combinedClickable(
                                     onClick = {},
                                     onLongClick = onLongClick
-                                )
+                                ),
+                                onTextLayout = { textLayoutResult ->
+                                    textLineCount = textLayoutResult.lineCount
+                                }
                             )
                         }
                     }
@@ -559,6 +618,7 @@ fun ClipboardItemCard(item: ClipboardItem, onCopy: () -> Unit, onFavorite: () ->
                         color = Color.Gray,
                     )
                 }
+
                 Spacer(Modifier.width(10.dp))
 
                 Icon(
@@ -569,17 +629,18 @@ fun ClipboardItemCard(item: ClipboardItem, onCopy: () -> Unit, onFavorite: () ->
                         .size(24.dp)
                         .clickable { onCopy() }
                 )
+
                 Spacer(Modifier.width(14.dp))
-                Icon(
-                    imageVector =
-                        if (expanded)
-                            Icons.Default.ExpandLess
-                        else
-                            Icons.Default.ExpandMore,
-                    contentDescription = null,
-                    modifier = Modifier.padding(top = 12.dp)
-                        .clickable { expanded = !expanded }
-                )
+
+                if (textLineCount > 1) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .padding(top = 12.dp)
+                            .clickable { expanded = !expanded }
+                    )
+                }
             }
         }
     }
@@ -587,9 +648,7 @@ fun ClipboardItemCard(item: ClipboardItem, onCopy: () -> Unit, onFavorite: () ->
     if (showImageViewer && item.imagePath != null) {
         ImageViewerDialog(
             imagePath = item.imagePath,
-            onDismiss = {
-                showImageViewer = false
-            }
+            onDismiss = { showImageViewer = false }
         )
     }
 }
@@ -753,12 +812,12 @@ fun ImageViewerDialog(
 }
 
 @Composable
-fun ClipboardTopBarMenu(onClearAll: () -> Unit) {
+fun ClipboardTopBarMenu(text: String, icon: ImageVector, onDropdownClick: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
             Icon(Icons.Default.MoreHoriz, contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiary)
+                tint = MaterialTheme.colorScheme.onPrimaryContainer)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
@@ -766,14 +825,14 @@ fun ClipboardTopBarMenu(onClearAll: () -> Unit) {
             shadowElevation = 8.dp,
             tonalElevation = 8.dp) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.clear_all_btn)) },
+                text = { Text(text)},
                 onClick = {
-                    onClearAll()
+                    onDropdownClick()
                     expanded = false
                 },
                 leadingIcon = {
                     Icon(
-                        Icons.Default.Delete,
+                        icon,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onTertiary
                     )
