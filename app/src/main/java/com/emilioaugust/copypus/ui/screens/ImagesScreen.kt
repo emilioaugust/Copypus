@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.HideSource
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +42,8 @@ import com.emilioaugust.copypus.R
 import com.emilioaugust.copypus.data.entity.ClipboardItem
 import com.emilioaugust.copypus.data.viewmodel.MainViewModel
 import com.emilioaugust.copypus.ui.EditSheet
+import com.emilioaugust.copypus.ui.dialogs.AlertDialogForClearAll
+import com.emilioaugust.copypus.ui.dialogs.AlertDialogForHide
 import com.emilioaugust.copypus.utils.formatSectionTitle
 import kotlinx.coroutines.launch
 import kotlin.collections.component1
@@ -53,6 +58,10 @@ fun ImagesScreen(viewModel: MainViewModel) {
     val clipboardImages by viewModel.images.collectAsState()
     var editingItem by remember { mutableStateOf<ClipboardItem?>(null) }
     val scope = rememberCoroutineScope()
+
+    var openAlertDialog by remember { mutableStateOf(false) }
+    var showClearDialog by remember { mutableStateOf(false) }
+    var bookmarkToHide by remember { mutableStateOf<ClipboardItem?>(null) }
 
     val groupedImages = clipboardImages
         .filter { it.type == "IMAGE" }
@@ -75,14 +84,12 @@ fun ImagesScreen(viewModel: MainViewModel) {
                     )
                 },
                 actions = {
-                    ClipboardTopBarMenu(onClearAll = {
-                        viewModel.clearAllImages()
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.it_s_empty_text),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    })
+                    ClipboardTopBarMenu(
+                        text = stringResource(R.string.clear_all_btn),
+                        icon = Icons.Default.Delete,
+                        onDropdownClick = {
+                            showClearDialog = true
+                        })
                 },
                 windowInsets = WindowInsets(0, 0, 0, 0)
             )
@@ -169,11 +176,49 @@ fun ImagesScreen(viewModel: MainViewModel) {
                                 if(item.type == "IMAGE") {
                                     editingItem = item
                                 }
+                            },
+                            onHide = {
+                                openAlertDialog = true
+                                bookmarkToHide = item
                             }
                         )
                     }
                 }
             }
+        }
+
+        if(openAlertDialog) {
+            AlertDialogForHide(
+                onDismissRequest = { openAlertDialog = false },
+                onConfirmation = {
+                    viewModel.toggleHidden(bookmarkToHide!!)
+                    openAlertDialog = false
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.copied_item_hidden),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                },
+                dialogTitle = stringResource(R.string.do_you_really_want_to_hide_this),
+                icon = Icons.Default.HideSource
+            )
+        }
+
+        if(showClearDialog) {
+            AlertDialogForClearAll(
+                onDismissRequest = { showClearDialog = false },
+                onConfirmation = { deleteFavorites ->
+                    viewModel.clearAllImages(deleteFavorites)
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.it_s_empty_text),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    showClearDialog = false
+                },
+                dialogTitle = stringResource(R.string.are_you_sure),
+                icon = Icons.Default.Delete
+            )
         }
 
         editingItem?.let { item ->
