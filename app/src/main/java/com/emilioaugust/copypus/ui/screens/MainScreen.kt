@@ -138,14 +138,25 @@ fun MainScreen(viewModel: MainViewModel, settingsViewModel: SettingsViewModel,
             composable(Screen.History.route) { ClipboardApp(viewModel) }
             composable(Screen.Images.route) { ImagesScreen(viewModel) }
             composable(Screen.Favorites.route) { FavoritesScreen(viewModel) }
-            composable(Screen.Settings.route) { SettingsScreen(
+            composable(Screen.Settings.route) {
+                SettingsScreen(
                     settingsViewModel, onNavigateToSnippets = {
                         navController.navigate(Screen.Snippets.route)
+                    }, onNavigateToExcludedApps = {
+                        navController.navigate(Screen.ExcludedApps.route)
+                    }, onNavigateToHiddenItems = {
+                        navController.navigate(Screen.Hiddens.route)
                     }
                 )
             }
             composable(Screen.Snippets.route) {
                 SnippetsScreen(snippetViewModel, onBack = { navController.popBackStack() })
+            }
+            composable(Screen.ExcludedApps.route) {
+                ExcludedAppsScreen(settingsViewModel, onBack = { navController.popBackStack() })
+            }
+            composable(Screen.Hiddens.route) {
+                HiddenScreen(viewModel, settingsViewModel, onBack = { navController.popBackStack() })
             }
         }
     }
