@@ -15,6 +15,12 @@ interface SnippetDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(snippet: SnippetEntity): Long
 
+    @Query("SELECT * FROM snippets")
+    fun getAllSync(): List<SnippetEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun insertSync(snippet: SnippetEntity)
+
     @Update
     suspend fun update(snippet: SnippetEntity)
 
