@@ -1,0 +1,15 @@
+Added:
+- Hidden items, hide sensitive clipboard entries from the main list. Hidden items are accessible only from Settings
+- Password protection for hidden items, secure hidden items with a password. Set, change, or remove the password from the hidden items screen
+- Excluded apps, now you can exclude an app so that items copied from it won't be saved even when you open Copypus or use the Quick Tile (but for this to work you need provide all 4 permissions)
+- Clear all with favorites option, choose whether to delete favorites when clearing clipboard history
+- The entire clipboard database is now encrypted with AES-256. Encryption keys are stored securely in the Android Keystore
+- Clipboard content marked as sensitive by apps (e.g., password managers) is never saved
+- MIME type validation, URI scheme whitelist, file size limit (20 MB), and text length limit (10,000 chars) to prevent malicious inputs.
+- Localization for Brazilian Portuguese users
+
+Fixed:
+- Fixed an issue where auto-delete didn't run on the first app launch
+- Fixed "Manual Entry" and "Multi-Paste" sheets where the keyboard would hide the Save/Add buttons
+- Fixed the expand/collapse button, now it only appears when text exceeds 1 line
+- Fixed button on keyboard, now just press "Done" on the keyboard to save or add items directly, without tapping buttons
