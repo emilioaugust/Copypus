@@ -116,7 +116,7 @@
   - Simply long-press (long click) on any item's icon (note, code snippet, or link) to open the edit screen.
 
 - **Hidden items**
-  - Hide sensitive clipboard entries from the main list. Hidden items are accessible only from Settings
+  - Hide sensitive clipboard entries from the main list. Hidden items are accessible only from Settings, just tap on any item's icon (note, code snippet, or link) to hide, for images just long-press
   
 - **Excluded apps**
   - Exclude an app so that items copied from it won't be saved even when you open Copypus or use the Quick Tile (but for this to work you need provide all 4 permissions) 
