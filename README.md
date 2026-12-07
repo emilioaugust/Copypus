@@ -91,21 +91,11 @@
     * 1 month
     * or never
 
-- **Bottom Navigation**
-  - Simple bottom navigation for quick access to:
-
-    * Clipboard History
-    * Favorites
-    * Settings
-      
 - **Multipaste**
   - Add multiple texts at once
     
 - **Manual Entry**
   - Add a single text manually
-    
-- **About Section**
-  - All app info in one place
   
 - **Share from Other Apps**
   - Long-press any text or image in any app, tap Share, and send it to our app to save instantly
@@ -124,6 +114,12 @@
     
 - **Edit items**
   - Simply long-press (long click) on any item's icon (note, code snippet, or link) to open the edit screen.
+
+- **Hidden items**
+  - Hide sensitive clipboard entries from the main list. Hidden items are accessible only from Settings
+  
+- **Excluded apps**
+  - Exclude an app so that items copied from it won't be saved even when you open Copypus or use the Quick Tile (but for this to work you need provide all 4 permissions) 
 
 - **Export & Import**
   - Export your clipboard history and saved images as a backup.
