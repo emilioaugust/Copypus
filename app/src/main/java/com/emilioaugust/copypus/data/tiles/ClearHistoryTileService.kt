@@ -18,7 +18,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.getValue
 
-
 class ClearHistoryTileService : TileService() {
     private val settingsDataStore by lazy { SettingsDataStore(applicationContext) }
     private lateinit var repository: ClipboardRepository
