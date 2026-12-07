@@ -13,5 +13,6 @@ data class ClipboardItem(
     val imageHash: String? = null,
     val type: String = "TEXT",
     val isFavorite: Boolean = false,
+    val isHidden: Boolean = false,
     val timestamp: Long = System.currentTimeMillis()
 )
