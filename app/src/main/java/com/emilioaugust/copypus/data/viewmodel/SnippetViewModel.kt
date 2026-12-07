@@ -9,7 +9,6 @@ import com.emilioaugust.copypus.data.entity.SnippetEntity
 import com.emilioaugust.copypus.data.repository.SnippetRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -25,7 +24,6 @@ class SnippetViewModel(application: Application) : AndroidViewModel(application)
         started = SharingStarted.WhileSubscribed(5000), initialValue = emptyList())
 
     private val _uiEvent = MutableSharedFlow<SnippetEvent>()
-    val uiEvent: SharedFlow<SnippetEvent> = _uiEvent
 
     private val _saveError = MutableStateFlow<String?>(null)
     val saveError: StateFlow<String?> = _saveError
@@ -44,6 +42,29 @@ class SnippetViewModel(application: Application) : AndroidViewModel(application)
             } catch (e: Exception) {
                 _saveError.value = "Save failed: ${e.message}"
                 Log.e("SnippetVM", "createSnippet failed", e)
+            }
+        }
+    }
+
+    fun restoreSnippet(snippet: SnippetEntity, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                repository.create(
+                    key = snippet.key,
+                    value = snippet.value
+                )
+
+                _saveError.value = null
+                _uiEvent.emit(SnippetEvent.Saved)
+                onSuccess()
+
+            } catch (e: IllegalArgumentException) {
+                _saveError.value = e.message ?: "Invalid key"
+            } catch (e: IllegalStateException) {
+                _saveError.value = e.message ?: "Snippet already exists"
+            } catch (e: Exception) {
+                _saveError.value = "Restore failed: ${e.message}"
+                Log.e("SnippetVM", "restoreSnippet failed", e)
             }
         }
     }
