@@ -57,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,6 +84,9 @@ import com.emilioaugust.copypus.data.viewmodel.SettingsViewModel
 import com.emilioaugust.copypus.ui.theme.ThemeMode
 import kotlinx.coroutines.launch
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.emilioaugust.copypus.data.backup.BackupException
 import com.emilioaugust.copypus.data.backup.BackupManager
 import com.emilioaugust.copypus.service.ServiceLocator
@@ -101,8 +105,13 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onNavigateToSnippets: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel,
+                   onNavigateToSnippets: () -> Unit,
+                   onNavigateToExcludedApps: () -> Unit,
+                   onNavigateToHiddenItems: () -> Unit) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
     val themeMode by viewModel.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
     val autoDelete by viewModel.autoDelete.collectAsState(initial = AutoDeleteOption.NEVER)
     val language by viewModel.language.collectAsState(initial = AppLanguage.ENGLISH)
@@ -115,6 +124,11 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateToSnippets: () -> Uni
     }
 
     var isProcessing by remember { mutableStateOf(false) }
+
+    var accessibilityEnabled by remember { mutableStateOf(isAccessibilityServiceEnabled(context)) }
+    var overlayEnabled by remember { mutableStateOf(isOverlayPermissionGranted(context)) }
+    var notificationEnabled by remember { mutableStateOf(isPostNotificationsGranted(context)) }
+    var batteryOptimizationIgnored by remember { mutableStateOf(isBatteryOptimizationIgnored(context)) }
 
     val scope = rememberCoroutineScope()
     val activity = LocalContext.current as Activity
@@ -159,8 +173,6 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateToSnippets: () -> Uni
                     context.getString(R.string.export_failed, e.message ?: "Unknown error"),
                     Toast.LENGTH_LONG
                 ).show()
-
-                Log.d("Export", e.message.toString())
             } finally {
                 isProcessing = false
                 password.fill('\u0000')
@@ -213,6 +225,19 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateToSnippets: () -> Uni
                 password.fill('\u0000')
             }
         }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                accessibilityEnabled = isAccessibilityServiceEnabled(context)
+                overlayEnabled = isOverlayPermissionGranted(context)
+                notificationEnabled = isPostNotificationsGranted(context)
+                batteryOptimizationIgnored = isBatteryOptimizationIgnored(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     Scaffold(
@@ -278,12 +303,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateToSnippets: () -> Uni
                         stringResource(
                             R.string.allow_saving_the_clipboard_without_opening_the_app
                         ),
-                        icon = if(isAccessibilityServiceEnabled(context)) {
+                        icon = if(accessibilityEnabled) {
                             Icons.Default.CheckCircle
                         } else {
                             Icons.Default.RemoveCircle
                         },
-                        iconColor = if(isAccessibilityServiceEnabled(context)) {
+                        iconColor = if(accessibilityEnabled) {
                             Color(0xFF16AB46)
                         } else {
                             Color(0xFFFF2C2C)
@@ -301,12 +326,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateToSnippets: () -> Uni
                         stringResource(
                             R.string.allow_it_to_save_copied_items_without_opening_the_app
                         ),
-                        icon = if(isOverlayPermissionGranted(context)) {
+                        icon = if(overlayEnabled) {
                             Icons.Default.CheckCircle
                         } else {
                             Icons.Default.RemoveCircle
                         },
-                        iconColor = if(isOverlayPermissionGranted(context)) {
+                        iconColor = if(overlayEnabled) {
                             Color(0xFF16AB46)
                         } else {
                             Color(0xFFFF2C2C)
@@ -327,12 +352,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateToSnippets: () -> Uni
                         stringResource(
                             R.string.allow_copypus_to_ignore_battery_optimization
                         ),
-                        icon = if(isBatteryOptimizationIgnored(context)) {
+                        icon = if(batteryOptimizationIgnored) {
                             Icons.Default.CheckCircle
                         } else {
                             Icons.Default.RemoveCircle
                         },
-                        iconColor = if(isBatteryOptimizationIgnored(context)) {
+                        iconColor = if(batteryOptimizationIgnored) {
                             Color(0xFF16AB46)
                         } else {
                             Color(0xFFFF2C2C)
@@ -347,12 +372,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateToSnippets: () -> Uni
                     SettingsSystemItem(
                         stringResource(R.string.notification_access),
                         stringResource(R.string.allow_copypus_to_show_notifications),
-                        icon = if(isPostNotificationsGranted(context)) {
+                        icon = if(notificationEnabled) {
                             Icons.Default.CheckCircle
                         } else {
                             Icons.Default.RemoveCircle
                         },
-                        iconColor = if(isPostNotificationsGranted(context)) {
+                        iconColor = if(notificationEnabled) {
                             Color(0xFF16AB46)
                         } else {
                             Color(0xFFFF2C2C)
@@ -364,7 +389,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateToSnippets: () -> Uni
 
                 }
 
-                // AUTO DELETE and PAUSE DURATION
+                // PREFERENCES
                 Spacer(modifier = Modifier.height(28.dp))
                 Text(text = stringResource(R.string.title_preferences_settings), style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
@@ -372,26 +397,19 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateToSnippets: () -> Uni
                 Spacer(modifier = Modifier.height(4.dp))
 
                 SettingsCard {
-                    Column(modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp, horizontal = 16.dp)
-                        .clickable {
-                            onNavigateToSnippets()
-                        }
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(text = "Snippets", style = MaterialTheme.typography.titleMedium)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(text = "Save frequently used text and insert it with a tap", style = MaterialTheme.typography.bodySmall,
-                                    color = Color.Gray, modifier = Modifier.width(230.dp))
-                            }
-                            Icon(Icons.Default.KeyboardArrowRight, contentDescription = null)
-                        }
-                    }
+                    PreferencesCard(
+                        text = stringResource(R.string.snippets),
+                        subText = stringResource(R.string.save_frequently_used_text_and_insert_it_with_a_tap),
+                        onClick = { onNavigateToSnippets() }
+                    )
+
+                    HorizontalDivider(thickness = 1.dp, modifier = Modifier.padding(start = 16.dp, end = 16.dp))
+
+                    PreferencesCard(
+                        text = stringResource(R.string.excluded_apps),
+                        subText = stringResource(R.string.excluded_apps_description),
+                        onClick = { onNavigateToExcludedApps() }
+                    )
 
                     HorizontalDivider(thickness = 1.dp, modifier = Modifier.padding(start = 16.dp, end = 16.dp))
 
@@ -421,6 +439,13 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateToSnippets: () -> Uni
                         )
                     }
 
+                    HorizontalDivider(thickness = 1.dp, modifier = Modifier.padding(start = 16.dp, end = 16.dp))
+
+                    PreferencesCard(
+                        text = stringResource(R.string.hidden_items_title),
+                        subText = stringResource(R.string.view_or_restore_hidden_items),
+                        onClick = { onNavigateToHiddenItems() }
+                    )
                 }
 
                 // LANGUAGE
@@ -550,9 +575,11 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateToSnippets: () -> Uni
                         }
                     )
                 }
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(Modifier.height(16.dp))
             }
         }
+
+
 
         if (showExportPasswordDialog) {
             PasswordDialog(
@@ -601,7 +628,6 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateToSnippets: () -> Uni
                 }
             )
         }
-
     }
 }
 
@@ -730,6 +756,31 @@ fun <T> SettingsDropdown(selected: T, options: List<T>, label: @Composable (T) -
         }
     }
 }
+
+@Composable
+fun PreferencesCard(text: String, subText: String, onClick: () -> Unit) {
+    Column(modifier = Modifier
+        .fillMaxWidth()
+        .padding(vertical = 16.dp, horizontal = 16.dp)
+        .clickable {
+            onClick()
+        }
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = text, style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = subText, style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray, modifier = Modifier.width(230.dp))
+            }
+            Icon(Icons.Default.KeyboardArrowRight, contentDescription = null)
+        }
+    }
+}
+
 
 @Composable
 fun PasswordDialog(
