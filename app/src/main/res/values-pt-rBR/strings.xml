@@ -9,11 +9,11 @@
     <string name="title_about_settings">SOBRE</string>
     <string name="history_nav">Histórico</string>
     <string name="favorites_nav">Favoritos</string>
-    <string name="settings_nav">Configurações</string>
+    <string name="settings_nav">Ajustes</string>
     <string name="auto_delete_title">Exclusão automática</string>
     <string name="auto_delete_text">Remover automaticamente os itens da área de transferência</string>
     <string name="language_title">Idioma</string>
-    <string name="language_text">Alterar o idioma do aplicativo nas configurações</string>
+    <string name="language_text">Alterar o idioma do\naplicativo nas configurações</string>
     <string name="search_title">Pesquisar...</string>
     <string name="empty_history">Ainda não há nada aqui</string>
     <string name="empty_favorites">Aqui também não há nada... ainda</string>
@@ -23,7 +23,7 @@
     <string name="today_section">Hoje</string>
     <string name="yesterday_section">Ontem</string>
     <string name="pause_monitoring_title">Pausar monitoramento</string>
-    <string name="choose_pause_duration_text">Escolher a duração da pausa para o atalho rápido</string>
+    <string name="choose_pause_duration_text">Escolha a duração da pausa e ative por meio de um atalho rápido</string>
     <string name="never_ad_option">Nunca</string>
     <string name="_1_hour_ad_option">1 hora</string>
     <string name="_5_hours_ad_option">5 horas</string>
@@ -76,7 +76,7 @@
     <string name="overlay_permission">Permissão de sobreposição</string>
     <string name="allow_it_to_save_copied_items_without_opening_the_app">Permitir salvar os itens copiados sem\nabrir o aplicativo</string>
     <string name="battery_optimization">Otimização de bateria</string>
-    <string name="allow_copypus_to_ignore_battery_optimization">Permitir que o Copypus ignore a otimização de bateria</string>
+    <string name="allow_copypus_to_ignore_battery_optimization">Permitir que o Copypus ignore a otimização\nde bateria</string>
     <string name="fg_service_title">O Copypus está funcionando</string>
     <string name="fg_service_text">O salvamento da área de transferência está ativo</string>
     <string name="clipboard_monitoring">Monitoramento da área de transferência</string>
@@ -173,4 +173,10 @@
     <string name="save_failed">Falha ao salvar</string>
     <string name="yes_unhide">Sim, reexibir</string>
     <string name="brazilian_portuguese">Português do Brasil</string>
+    <string name="excluded_apps_count">%1$d aplicativos excluídos</string>
+    <string name="yes_clear_all">Sim, limpar tudo</string>
+    <string name="delete_favorites_too">Excluir os favoritos também</string>
+    <string name="do_you_really_wanna_delete_everything">Você realmente quer excluir tudo?</string>
+    <string name="yes_delete">Sim, excluir</string>
+    <string name="clipboard_is_empty_nothing_to_save">A área de transferência está vazia, não há nada para salvar</string>
 </resources>
