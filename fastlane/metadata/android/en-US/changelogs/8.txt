@@ -1,0 +1,14 @@
+Added:
+- Hidden items with password protection.
+- Excluded apps.
+- Option to keep favorites when clearing history.
+- AES-256 database encryption via Android Keystore.
+- Sensitive clipboard content is never saved.
+- Input validation and size limits for security.
+- Brazilian Portuguese localization.
+
+Fixed:
+- Auto-delete on first launch.
+- Keyboard hiding buttons in Manual Entry and Multi-Paste.
+- Unnecessary expand/collapse button.
+- Keyboard Done button now saves or adds items directly.
