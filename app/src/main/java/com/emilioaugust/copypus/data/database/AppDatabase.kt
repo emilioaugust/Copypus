@@ -11,7 +11,7 @@ import com.emilioaugust.copypus.data.entity.ClipboardItem
 import com.emilioaugust.copypus.data.dao.ClipboardDao
 import com.emilioaugust.copypus.data.dao.SnippetDao
 import com.emilioaugust.copypus.data.entity.SnippetEntity
-import net.sqlcipher.database.SupportFactory
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.io.File
 
 @Database(
@@ -132,8 +132,10 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         private fun buildDatabase(context: Context): AppDatabase {
+            System.loadLibrary("sqlcipher")
+
             val passphrase = DatabaseKeyProvider.getPassphrase(context)
-            val factory = SupportFactory(passphrase.toByteArray())
+            val factory = SupportOpenHelperFactory(passphrase.toByteArray())
 
             val dbFile = context.getDatabasePath(DB_NAME)
             val needsMigration = shouldMigrateToEncrypted(dbFile)
@@ -197,7 +199,7 @@ abstract class AppDatabase : RoomDatabase() {
                     .allowMainThreadQueries()
                     .build()
 
-                val factory = SupportFactory(passphrase.toByteArray())
+                val factory = SupportOpenHelperFactory(passphrase.toByteArray())
                 val newDb = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
