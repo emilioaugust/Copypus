@@ -33,7 +33,6 @@
     <img src="app/src/main/res/drawable/favorite_screen.gif" alt="Clipboards" style="width: 250px">
 </div>
 
-
 <hr />
 <div align="center">
   <h1>
