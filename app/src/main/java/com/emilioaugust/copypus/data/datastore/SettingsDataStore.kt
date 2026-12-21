@@ -31,6 +31,7 @@ class SettingsDataStore(private val context: Context) {
         private val pauseDurationKey = stringPreferencesKey("pause_duration")
         private val pausedUntilKey = longPreferencesKey("paused_until")
         private val exclusionsKey = stringSetPreferencesKey("excluded_packages")
+        private val quickPasteEnabledKey = booleanPreferencesKey("quick_paste_enabled")
 
         private val lastActivePackageKey = stringPreferencesKey("last_active_package")
 
@@ -74,9 +75,10 @@ class SettingsDataStore(private val context: Context) {
             it[pausedUntilKey] ?: 0L
         }
 
-    val lastActivePackageFlow: Flow<String?> = context.dataStore.data.map {
-        it[lastActivePackageKey]
-    }
+    val quickPasteEnabledFlow: Flow<Boolean> =
+        context.dataStore.data.map { preferences ->
+            preferences[quickPasteEnabledKey] ?: false
+        }
 
     val excludedPackagesFlow: Flow<Set<String>> = context.dataStore.data.map { preferences ->
         preferences[exclusionsKey] ?: emptySet()
@@ -215,5 +217,11 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun getExcludedPackages(): Set<String> {
         return excludedPackagesFlow.first()
+    }
+
+    suspend fun setQuickPasteEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[quickPasteEnabledKey] = enabled
+        }
     }
 }
