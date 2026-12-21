@@ -35,19 +35,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.HideSource
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -102,10 +98,11 @@ import com.emilioaugust.copypus.ui.EditSheet
 import com.emilioaugust.copypus.ui.dialogs.AlertDialogForHide
 import com.emilioaugust.copypus.ui.dialogs.PasswordInputDialog
 import com.emilioaugust.copypus.ui.dialogs.SetPasswordDialog
-import com.emilioaugust.copypus.utils.ClipboardType
+import com.emilioaugust.copypus.data.enums.ClipboardType
 import com.emilioaugust.copypus.utils.detectClipboardType
 import com.emilioaugust.copypus.utils.formatSectionTitle
 import com.emilioaugust.copypus.utils.formatTime
+import com.emilioaugust.copypus.utils.toIcon
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -578,20 +575,8 @@ fun HiddenItemCard(item: ClipboardItem, onCopy: () -> Unit,
                             )
                     ) {
                         Icon(
-                            imageVector = when (type) {
-                                ClipboardType.LINK ->
-                                    Icons.Default.Link
-
-                                ClipboardType.CODE ->
-                                    Icons.Default.Code
-
-                                ClipboardType.TEXT ->
-                                    Icons.Default.TextFields
-
-                                ClipboardType.IMAGE ->
-                                    Icons.Default.Image
-                            },
-                            contentDescription = null,
+                            imageVector = type.toIcon(),
+                            contentDescription = type.name,
                             tint = MaterialTheme.colorScheme.onTertiary,
                             modifier = Modifier
                                 .padding(16.dp)
