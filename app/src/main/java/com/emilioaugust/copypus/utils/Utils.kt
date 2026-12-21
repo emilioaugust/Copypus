@@ -12,17 +12,27 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.TextUtils
+import android.widget.Toast
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.emilioaugust.copypus.R
 import com.emilioaugust.copypus.service.ClipboardAccessibilityService
+import com.emilioaugust.copypus.data.enums.ClipboardType
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-
 
 // FORMAT TIME
 
@@ -60,39 +70,61 @@ fun isYesterday(today: Calendar, itemDate: Calendar): Boolean {
 }
 
 // TYPE
-
-enum class ClipboardType {
-    LINK,
-    CODE,
-    TEXT,
-    IMAGE
-}
-
 fun detectClipboardType(text: String): ClipboardType {
-    val lower = text.lowercase()
-    val isLink =
-        lower.startsWith("http://") || lower.startsWith("https://") ||
-                lower.startsWith("www.")
+    val value = text.trim()
+    val lower = value.lowercase()
 
-    if (isLink) {
+    // LINK
+    if (
+        lower.startsWith("http://") ||
+        lower.startsWith("https://") ||
+        lower.startsWith("www.")
+    ) {
         return ClipboardType.LINK
     }
 
-    val codeKeywords = listOf(
-        "fun ", "class ", "val ", "var ", "const ", "import ",
-        "public ", "private ", "return ", "if(", "if (", "else",
-        "{", "}", ";", "<?php", "console.log", "println", "System.out",
-        "#include", "def ", "print(", "SELECT ", "INSERT ", "UPDATE "
+    // EMAIL
+    val emailRegex = Regex(
+        """^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$""",
+        RegexOption.IGNORE_CASE
     )
 
-    val isCode = codeKeywords.any { lower.contains(it.lowercase()) }
+    if (emailRegex.matches(value)) {
+        return ClipboardType.EMAIL
+    }
 
-    if (isCode) {
+    // PHONE
+    val phoneCandidate = value.replace(Regex("""[\s().-]"""), "")
+
+    val phoneRegex = Regex("""^\+?[0-9]{7,15}$""")
+
+    if (phoneRegex.matches(phoneCandidate) &&
+        phoneCandidate.count { it.isDigit() } >= 7
+    ) {
+        return ClipboardType.PHONE
+    }
+
+    // NUMBER
+    if (value.matches(Regex("""^[+-]?\d+([.,]\d+)?$"""))) {
+        return ClipboardType.NUMBER
+    }
+
+    // CODE
+    val codeKeywords = listOf(
+        "fun ", "class ", "val ", "var ", "const ", "import ",
+        "public ", "private ", "return ", "if(", "if (",
+        "else", "{", "}", ";", "<?php", "console.log",
+        "println", "system.out", "#include", "def ",
+        "print(", "select ", "insert ", "update "
+    )
+
+    if (codeKeywords.any { lower.contains(it) }) {
         return ClipboardType.CODE
     }
 
     return ClipboardType.TEXT
 }
+
 
 // SYSTEM
 fun isPostNotificationsGranted(context: Context): Boolean {
@@ -189,4 +221,77 @@ fun isAccessibilityServiceEnabled(context: Context): Boolean {
 
 fun isOverlayPermissionGranted(context: Context): Boolean {
     return Settings.canDrawOverlays(context)
+}
+
+// OPENING
+fun openClipboardContent(
+    context: Context,
+    text: String,
+    type: ClipboardType
+) {
+    when (type) {
+        ClipboardType.LINK -> openLink(context, text)
+
+        ClipboardType.EMAIL -> {
+            val intent = Intent(
+                Intent.ACTION_SENDTO,
+                "mailto:${text.trim()}".toUri()
+            )
+
+            try {
+                context.startActivity(intent)
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.no_email_app_found),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+        else -> Unit
+    }
+}
+
+
+fun openLink(context: Context, text: String) {
+    val url = text.trim().let {
+        if (it.startsWith("www.", ignoreCase = true)) {
+            "https://$it"
+        } else {
+            it
+        }
+    }
+
+    val uri = url.toUri()
+
+    if (uri.scheme !in listOf("http", "https") || uri.host.isNullOrBlank()) {
+        return
+    }
+
+    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+        addCategory(Intent.CATEGORY_BROWSABLE)
+    }
+
+    try {
+        context.startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(
+            context,
+            context.getString(R.string.no_browser_found),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+}
+
+// CLIPBOARD TYPE ICON
+fun ClipboardType.toIcon(): ImageVector {
+    return when (this) {
+        ClipboardType.LINK -> Icons.Default.Link
+        ClipboardType.CODE -> Icons.Default.Code
+        ClipboardType.EMAIL -> Icons.Default.Email
+        ClipboardType.PHONE -> Icons.Default.Phone
+        ClipboardType.NUMBER -> Icons.Default.Tag
+        ClipboardType.TEXT -> Icons.Default.TextFields
+        ClipboardType.IMAGE -> Icons.Default.Image
+    }
 }
