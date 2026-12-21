@@ -1,8 +1,11 @@
 package com.emilioaugust.copypus.service
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.app.ActivityOptions
+import android.content.ClipData
 import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -17,6 +20,7 @@ import kotlinx.coroutines.launch
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -26,6 +30,7 @@ import com.emilioaugust.copypus.data.database.AppDatabase
 import com.emilioaugust.copypus.data.datastore.SettingsDataStore
 import com.emilioaugust.copypus.data.entity.ClipboardItem
 import com.emilioaugust.copypus.data.repository.SnippetRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -51,6 +56,7 @@ object ServiceLocator {
     }
 }
 
+@SuppressLint("AccessibilityPolicy")
 class ClipboardAccessibilityService : AccessibilityService() {
 
     private val defaultLauncherPackage: String? by lazy {
@@ -74,6 +80,28 @@ class ClipboardAccessibilityService : AccessibilityService() {
     @Volatile private var lastSelectedAt: Long = 0L
 
     @Volatile private var isReplacingText = false
+
+    private var quickPasteOverlay: QuickPasteOverlay? = null
+
+    private var quickPasteDismissedByUser = false
+
+    private var quickPasteItems: List<ClipboardItem> = emptyList()
+
+    private var quickPasteEnabled = false
+
+    private var quickPasteJob: Job? = null
+
+    private var lastFocusedNodeId: String? = null
+
+    private val quickPasteHandler = Handler(Looper.getMainLooper())
+
+    private val hideQuickPasteRunnable = Runnable {
+        quickPasteOverlay?.hide()
+    }
+
+    private val updateQuickPasteRunnable = Runnable {
+        updateQuickPasteForFocusedField()
+    }
 
     private val SELECTION_TTL_MS = 60_000L // 60 sec
 
@@ -146,7 +174,58 @@ class ClipboardAccessibilityService : AccessibilityService() {
                 excludedPackagesSet = exclusions
             }
         }
+
+        ServiceLocator.init(applicationContext)
+
+        quickPasteOverlay = QuickPasteOverlay(
+            service = this,
+            onItemSelected = { item ->
+                item.text?.let { text ->
+                    insertQuickPasteText(text)
+                }
+            },
+            onDismiss = {
+                quickPasteDismissedByUser = true
+
+                quickPasteHandler.removeCallbacks(hideQuickPasteRunnable)
+                quickPasteOverlay?.hide()
+            }
+        )
+
+        scope.launch {
+            settingsDataStore.quickPasteEnabledFlow.collect { enabled ->
+                quickPasteEnabled = enabled
+
+                withContext(Dispatchers.Main) {
+                    if (!enabled) {
+                        quickPasteHandler.removeCallbacksAndMessages(null)
+                        quickPasteOverlay?.hide()
+                        quickPasteDismissedByUser = false
+                        lastFocusedNodeId = null
+                    }
+                }
+            }
+        }
+
+        scope.launch {
+            ServiceLocator.repository
+                .observeRecentTextItems()
+                .collect { items ->
+                    withContext(Dispatchers.Main) {
+                        quickPasteItems = items
+
+                        quickPasteOverlay?.update(quickPasteItems)
+
+                        if (quickPasteEnabled) {
+                            updateQuickPasteForFocusedField()
+                        } else {
+                            quickPasteOverlay?.hide()
+                        }
+                    }
+                }
+        }
     }
+
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
@@ -167,12 +246,44 @@ class ClipboardAccessibilityService : AccessibilityService() {
             }
         }
 
-        if (pkg != null && pkg in excludedPackagesSet) {
+        if (pkg in excludedPackagesSet) {
             cancelPendingSave()
+
             lastSelectedText = null
             lastSelectedPackage = null
             lastSelectedAt = 0L
+
+            quickPasteHandler.removeCallbacks(updateQuickPasteRunnable)
+            quickPasteOverlay?.hide()
             return
+        }
+
+        if (quickPasteEnabled) {
+            when (event.eventType) {
+
+                AccessibilityEvent.TYPE_VIEW_FOCUSED,
+                AccessibilityEvent.TYPE_VIEW_CLICKED -> {
+                    quickPasteDismissedByUser = false
+
+                    quickPasteHandler.removeCallbacks(updateQuickPasteRunnable)
+                    quickPasteHandler.postDelayed(
+                        updateQuickPasteRunnable,
+                        150L
+                    )
+                }
+
+                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                    quickPasteHandler.removeCallbacks(updateQuickPasteRunnable)
+                    quickPasteHandler.postDelayed(
+                        updateQuickPasteRunnable,
+                        250L
+                    )
+                }
+
+                AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
+                    handleQuickPasteTextChanged(event)
+                }
+            }
         }
 
         scope.launch {
@@ -188,18 +299,134 @@ class ClipboardAccessibilityService : AccessibilityService() {
 
             withContext(Dispatchers.Main) {
                 when (event.eventType) {
-                    AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED ->
+
+                    AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> {
                         handleTextSelection(event)
+                    }
 
-                    AccessibilityEvent.TYPE_VIEW_CLICKED ->
+                    AccessibilityEvent.TYPE_VIEW_CLICKED -> {
                         handleClick(event)
+                    }
 
-                    AccessibilityEvent.TYPE_VIEW_FOCUSED,
-                    AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED ->
+                    AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
                         handleTextFieldEvent(event)
+                    }
                 }
             }
         }
+    }
+
+
+    private fun updateQuickPasteForFocusedField() {
+        if (!quickPasteEnabled || quickPasteDismissedByUser) {
+            quickPasteOverlay?.hide()
+            return
+        }
+
+        if (quickPasteItems.isEmpty()) {
+            quickPasteOverlay?.hide()
+            return
+        }
+
+        val root = rootInActiveWindow ?: run {
+            quickPasteOverlay?.hide()
+            return
+        }
+
+        try {
+            val target = root.findFocus(
+                AccessibilityNodeInfo.FOCUS_INPUT
+            ) ?: run {
+                quickPasteOverlay?.hide()
+                return
+            }
+
+            try {
+                if (!target.isEditable || target.isPassword) {
+                    quickPasteOverlay?.hide()
+                    return
+                }
+
+                val packageName = target.packageName?.toString()
+
+                if (packageName == null || packageName in excludedPackagesSet) {
+                    quickPasteOverlay?.hide()
+                    return
+                }
+
+                val bounds = Rect()
+                target.getBoundsInScreen(bounds)
+
+                if (bounds.isEmpty) {
+                    quickPasteOverlay?.hide()
+                    return
+                }
+
+                val fieldId = buildString {
+                    append(packageName)
+                    append("|")
+                    append(target.windowId)
+                    append("|")
+                    append(target.viewIdResourceName.orEmpty())
+                    append("|")
+                    append(bounds.left)
+                    append(",")
+                    append(bounds.top)
+                    append(",")
+                    append(bounds.right)
+                    append(",")
+                    append(bounds.bottom)
+                }
+
+                lastFocusedNodeId = fieldId
+
+                quickPasteOverlay?.show(
+                    items = quickPasteItems,
+                    anchorBounds = bounds
+                )
+
+            } finally {
+                target.recycle()
+            }
+        } finally {
+            root.recycle()
+        }
+    }
+
+    @SuppressLint("ServiceCast")
+    private fun insertQuickPasteText(text: String) {
+        if (text.isBlank()) return
+
+        val root = rootInActiveWindow ?: return
+
+        try {
+            val target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return
+
+            try {
+                if (!target.isEditable || target.isPassword) return
+
+                val currentPackage = target.packageName?.toString()
+                if (currentPackage == null || currentPackage in excludedPackagesSet) return
+
+                val clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboardManager.setPrimaryClip(ClipData.newPlainText("Copypus", text))
+
+                val pasted = target.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+                if (pasted) {
+                    quickPasteOverlay?.hide()
+                }
+            } finally {
+                target.recycle()
+            }
+        } finally {
+            root.recycle()
+        }
+    }
+
+    private fun handleQuickPasteTextChanged(event: AccessibilityEvent) {
+        if (!quickPasteEnabled || quickPasteDismissedByUser) return
+
+        updateQuickPasteForFocusedField()
     }
 
     private fun handleTextFieldEvent(event: AccessibilityEvent) {
@@ -649,6 +876,14 @@ class ClipboardAccessibilityService : AccessibilityService() {
         cancelPendingSave()
         pendingReplacements.values.forEach { handler.removeCallbacks(it) }
         pendingReplacements.clear()
+        handler.removeCallbacksAndMessages(null)
+
+        quickPasteHandler.removeCallbacksAndMessages(null)
+
+        quickPasteJob?.cancel()
+        quickPasteOverlay?.dispose()
+        quickPasteOverlay = null
+
         scope.cancel()
         super.onDestroy()
     }
