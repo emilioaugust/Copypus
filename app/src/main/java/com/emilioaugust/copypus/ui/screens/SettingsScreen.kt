@@ -1,6 +1,8 @@
 package com.emilioaugust.copypus.ui.screens
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -11,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import com.emilioaugust.copypus.ui.dialogs.AlertDialogForClearAll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +56,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -90,6 +95,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.emilioaugust.copypus.data.backup.BackupException
 import com.emilioaugust.copypus.data.backup.BackupManager
 import com.emilioaugust.copypus.service.ServiceLocator
+import com.emilioaugust.copypus.ui.theme.lighten
 import com.emilioaugust.copypus.utils.checkNotificationEnabled
 import com.emilioaugust.copypus.utils.isAccessibilityServiceEnabled
 import com.emilioaugust.copypus.utils.isBatteryOptimizationIgnored
@@ -116,6 +122,8 @@ fun SettingsScreen(viewModel: SettingsViewModel,
     val autoDelete by viewModel.autoDelete.collectAsState(initial = AutoDeleteOption.NEVER)
     val language by viewModel.language.collectAsState(initial = AppLanguage.ENGLISH)
     val pauseDuration by viewModel.pauseDuration.collectAsState(initial = PauseDuration.MIN_15)
+    val quickPasteEnabled by viewModel.quickPasteEnabled.collectAsState()
+
     val backupManager = remember {
         BackupManager(
             context.applicationContext,
@@ -408,7 +416,17 @@ fun SettingsScreen(viewModel: SettingsViewModel,
                     PreferencesCard(
                         text = stringResource(R.string.excluded_apps),
                         subText = stringResource(R.string.excluded_apps_description),
-                        onClick = { onNavigateToExcludedApps() }
+                        onClick = {
+                            if(!isAccessibilityServiceEnabled(context)) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.please_turn_on_accessibility_service_first),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                onNavigateToExcludedApps()
+                            }
+                        }
                     )
 
                     HorizontalDivider(thickness = 1.dp, modifier = Modifier.padding(start = 16.dp, end = 16.dp))
@@ -424,6 +442,25 @@ fun SettingsScreen(viewModel: SettingsViewModel,
                             onSelected = viewModel::setAutoDelete
                         )
                     }
+
+                    HorizontalDivider(thickness = 1.dp, modifier = Modifier.padding(start = 16.dp, end = 16.dp))
+
+                    PreferencesSwitchCard(
+                        text = stringResource(R.string.quick_paste),
+                        subText = stringResource(R.string.show_recent_clipboard_items_above_text_fields),
+                        checked = quickPasteEnabled,
+                        onCheckedChange = { isChecked ->
+                            if (!isAccessibilityServiceEnabled(context)) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.please_turn_on_accessibility_service_first),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                viewModel.setQuickPasteEnabled(isChecked)
+                            }
+                        }
+                    )
 
                     HorizontalDivider(thickness = 1.dp, modifier = Modifier.padding(start = 16.dp, end = 16.dp))
 
@@ -781,6 +818,35 @@ fun PreferencesCard(text: String, subText: String, onClick: () -> Unit) {
     }
 }
 
+@Composable
+fun PreferencesSwitchCard(text: String, subText: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Column(modifier = Modifier
+        .fillMaxWidth()
+        .padding(vertical = 16.dp, horizontal = 16.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = text, style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = subText, style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray, modifier = Modifier.width(230.dp))
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary.lighten(0.8f),
+                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                    uncheckedTrackColor = Color.LightGray,
+                    uncheckedThumbColor = Color.Gray
+                )
+            )
+        }
+    }
+}
 
 @Composable
 fun PasswordDialog(
