@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">Copypus</string>
-    <string name="topbar_copypus">Copypus</string>
     <string name="topbar_favorites">Избранное</string>
     <string name="topbar_settings">Настройки</string>
     <string name="title_appearance_settings">ТЕМА</string>
@@ -179,4 +178,19 @@
     <string name="do_you_really_wanna_delete_everything">Вы действительно хотите удалить всё?</string>
     <string name="yes_delete">Да, удалить</string>
     <string name="clipboard_is_empty_nothing_to_save">Буфер обмена пуст, нечего сохранять</string>
+    <string name="nothing_found">Ничего не найдено</string>
+    <string name="no_items_match_your_search">Нет элементов, соответствующих поиску: %1$s</string>
+    <string name="all">Все</string>
+    <string name="text">Текст</string>
+    <string name="code">Код</string>
+    <string name="links">Ссылки</string>
+    <string name="no_browser_found">Браузер не найден</string>
+    <string name="email">Почта</string>
+    <string name="numbers">Числа</string>
+    <string name="phone">Телефон</string>
+    <string name="no_email_app_found">Почтовое приложение не найдено</string>
+    <string name="quick_paste">Быстрая вставка</string>
+    <string name="show_recent_clipboard_items_above_text_fields">Показывать недавние элементы буфера обмена над текстовыми полями</string>
+    <string name="italian">Итальянский</string>
+    <string name="please_turn_on_accessibility_service_first">Пожалуйста, сначала включите службу спец. возможностей</string>
 </resources>

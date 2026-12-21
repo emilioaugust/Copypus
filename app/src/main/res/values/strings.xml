@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">Copypus</string>
-    <string name="topbar_copypus">Copypus</string>
     <string name="topbar_favorites">Favorites</string>
     <string name="topbar_settings">Settings</string>
     <string name="title_appearance_settings">THEME</string>
@@ -179,4 +178,19 @@
     <string name="do_you_really_wanna_delete_everything">Do you really want to delete everything?</string>
     <string name="yes_delete">Yes, delete</string>
     <string name="clipboard_is_empty_nothing_to_save">Clipboard is empty, nothing to save</string>
+    <string name="nothing_found">Nothing found</string>
+    <string name="no_items_match_your_search">No items match your search: %1$s</string>
+    <string name="all">All</string>
+    <string name="text">Text</string>
+    <string name="code">Code</string>
+    <string name="links">Links</string>
+    <string name="no_browser_found">No browser found</string>
+    <string name="email">Email</string>
+    <string name="numbers">Numbers</string>
+    <string name="phone">Phone</string>
+    <string name="no_email_app_found">No email app found</string>
+    <string name="quick_paste">Quick Paste</string>
+    <string name="show_recent_clipboard_items_above_text_fields">Show recent clipboard items above text fields</string>
+    <string name="italian">Italian</string>
+    <string name="please_turn_on_accessibility_service_first">Please turn on Accessibility Service first</string>
 </resources>

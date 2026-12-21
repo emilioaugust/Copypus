@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">Copypus</string>
-    <string name="topbar_copypus">Copypus</string>
     <string name="topbar_favorites">Favoritos</string>
     <string name="topbar_settings">Configuración</string>
     <string name="title_appearance_settings">TEMA</string>
@@ -179,4 +178,19 @@
     <string name="do_you_really_wanna_delete_everything">¿De verdad quieres eliminarlo todo?</string>
     <string name="yes_delete">Sí, eliminar</string>
     <string name="clipboard_is_empty_nothing_to_save">El portapapeles está vacío, no hay nada que guardar</string>
+    <string name="nothing_found">No se encontró nada</string>
+    <string name="no_items_match_your_search">No hay elementos que coincidan con tu búsqueda: %1$s</string>
+    <string name="all">Todo</string>
+    <string name="text">Texto</string>
+    <string name="code">Código</string>
+    <string name="links">Enlaces</string>
+    <string name="no_browser_found">No se encontró ningún navegador</string>
+    <string name="email">Correo</string>
+    <string name="numbers">Números</string>
+    <string name="phone">Teléfono</string>
+    <string name="no_email_app_found">No se encontró ninguna aplicación de correo</string>
+    <string name="quick_paste">Pegado rápido</string>
+    <string name="show_recent_clipboard_items_above_text_fields">Mostrar elementos recientes del portapapeles encima de los campos de texto</string>
+    <string name="italian">Italiano</string>
+    <string name="please_turn_on_accessibility_service_first">Por favor, activa primero el servicio de accesibilidad</string>
 </resources>

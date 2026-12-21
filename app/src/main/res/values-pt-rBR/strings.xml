@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">Copypus</string>
-    <string name="topbar_copypus">Copypus</string>
     <string name="topbar_favorites">Favoritos</string>
     <string name="topbar_settings">Configurações</string>
     <string name="title_appearance_settings">TEMA</string>
@@ -179,4 +178,19 @@
     <string name="do_you_really_wanna_delete_everything">Você realmente quer excluir tudo?</string>
     <string name="yes_delete">Sim, excluir</string>
     <string name="clipboard_is_empty_nothing_to_save">A área de transferência está vazia, não há nada para salvar</string>
+    <string name="nothing_found">Nada encontrado</string>
+    <string name="no_items_match_your_search">Nenhum item corresponde à sua pesquisa: %1$s</string>
+    <string name="all">Todos</string>
+    <string name="text">Texto</string>
+    <string name="code">Código</string>
+    <string name="links">Links</string>
+    <string name="no_browser_found">Nenhum navegador encontrado</string>
+    <string name="email">E-mail</string>
+    <string name="numbers">Números</string>
+    <string name="phone">Telefone</string>
+    <string name="no_email_app_found">Nenhum aplicativo de e-mail encontrado</string>
+    <string name="quick_paste">Colagem rápida</string>
+    <string name="show_recent_clipboard_items_above_text_fields">Mostrar itens recentes da área de transferência acima dos campos de texto</string>
+    <string name="italian">Italiano</string>
+    <string name="please_turn_on_accessibility_service_first">Por favor, ative primeiro o serviço de acessibilidade</string>
 </resources>
