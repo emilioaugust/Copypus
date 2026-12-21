@@ -39,6 +39,15 @@ class SettingsViewModel(application: Application,
                 SharingStarted.WhileSubscribed(5000),
                 AppLanguage.ENGLISH
             )
+
+    val quickPasteEnabled =
+        dataStore.quickPasteEnabledFlow
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                false
+            )
+
     val pauseDuration = dataStore.pauseDurationFlow
 
     private val _apps = MutableStateFlow<List<AppInfo>>(emptyList())
@@ -81,6 +90,12 @@ class SettingsViewModel(application: Application,
     fun setPauseDuration(duration: PauseDuration) {
         viewModelScope.launch {
             dataStore.setPauseDuration(duration)
+        }
+    }
+
+    fun setQuickPasteEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStore.setQuickPasteEnabled(enabled)
         }
     }
 
