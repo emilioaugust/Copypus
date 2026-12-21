@@ -18,6 +18,7 @@ class ClipboardRepository(context: Context, private val dao: ClipboardDao) {
     fun getAllImages() = dao.getAllImages()
     fun getAllFavorites() = dao.getAllFavorites()
     fun getHiddenItems() = dao.getHiddenItems()
+    fun observeRecentTextItems(): Flow<List<ClipboardItem>> = dao.observeRecentTextItems()
 
     suspend fun getImageByHash(imageHash: String): ClipboardItem? = dao.getImageByHash(imageHash)
     suspend fun saveItem(text: String) {
