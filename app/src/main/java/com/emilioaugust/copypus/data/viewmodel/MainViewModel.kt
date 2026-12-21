@@ -7,8 +7,15 @@ import com.emilioaugust.copypus.data.database.AppDatabase
 import com.emilioaugust.copypus.data.enums.AutoDeleteOption
 import com.emilioaugust.copypus.data.entity.ClipboardItem
 import com.emilioaugust.copypus.data.repository.ClipboardRepository
+import com.emilioaugust.copypus.data.enums.ClipboardType
+import com.emilioaugust.copypus.data.enums.HistoryChip
+import com.emilioaugust.copypus.utils.detectClipboardType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -19,8 +26,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ClipboardRepository(application.applicationContext, AppDatabase.Companion.getInstance(application).clipboardDao())
 
     private var lastSavedText: String? = null
+
     val items = repository.getAllItems().stateIn(scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000), initialValue = emptyList())
+
+    private val _selectedIntention = MutableStateFlow<HistoryChip?>(null)
+    val selectedIntention = _selectedIntention.asStateFlow()
+
+    val visibleItems: StateFlow<List<ClipboardItem>> =
+        combine(items, selectedIntention) { all, intention ->
+
+            when (intention) {
+                null, HistoryChip.ALL -> all
+
+                else -> all.filter { item ->
+                    item.type == "TEXT" &&
+                            item.text?.let { text ->
+                                detectClipboardType(text) == when (intention) {
+                                    HistoryChip.TEXT -> ClipboardType.TEXT
+                                    HistoryChip.CODE -> ClipboardType.CODE
+                                    HistoryChip.LINK -> ClipboardType.LINK
+                                    HistoryChip.PHONE -> ClipboardType.PHONE
+                                    HistoryChip.EMAIL -> ClipboardType.EMAIL
+                                    HistoryChip.NUMBER -> ClipboardType.NUMBER
+                                    else -> null
+                                }
+                            } == true
+                }
+            }
+
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+
 
     val images = repository.getAllImages().stateIn(scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000), initialValue = emptyList())
@@ -30,6 +71,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val hiddenItems = repository.getHiddenItems().stateIn(scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000), initialValue = emptyList())
+
+
 
     fun saveText(text: String) {
         if (text.isBlank()) return
@@ -137,5 +180,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.updateItem(item)
         }
+    }
+
+    fun onIntentionSelected(historyChip: HistoryChip) {
+        _selectedIntention.value =
+            if (_selectedIntention.value == historyChip) {
+                null
+            } else {
+                historyChip
+            }
     }
 }
