@@ -103,4 +103,15 @@ interface ClipboardDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertForBackup(item: ClipboardItem): Long
 
+    @Query("""
+        SELECT *
+        FROM clipboard_items
+        WHERE type = 'TEXT'
+          AND isHidden = 0
+          AND text IS NOT NULL
+          AND TRIM(text) != ''
+        ORDER BY timestamp DESC, id DESC
+    """)
+    fun observeRecentTextItems(): Flow<List<ClipboardItem>>
+
 }
