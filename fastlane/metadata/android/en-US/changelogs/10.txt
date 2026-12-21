@@ -1,0 +1,5 @@
+Added:
+- Quick Paste, that shows recent clipboard items above text fields
+- Nothing found for search query
+- Categories for text, phone, links and etc.
+- Clickable links and emails
