@@ -8,6 +8,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -30,20 +31,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
@@ -52,12 +52,9 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.HideSource
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -73,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -82,14 +80,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.rememberAsyncImagePainter
 import com.emilioaugust.copypus.ClipboardData
 import com.emilioaugust.copypus.data.viewmodel.MainViewModel
@@ -100,10 +100,13 @@ import com.emilioaugust.copypus.ui.ManualEntrySheet
 import com.emilioaugust.copypus.ui.MultiPasteSheet
 import com.emilioaugust.copypus.ui.dialogs.AlertDialogForClearAll
 import com.emilioaugust.copypus.ui.dialogs.AlertDialogForHide
-import com.emilioaugust.copypus.utils.ClipboardType
+import com.emilioaugust.copypus.data.enums.ClipboardType
+import com.emilioaugust.copypus.data.enums.HistoryChip
 import com.emilioaugust.copypus.utils.detectClipboardType
 import com.emilioaugust.copypus.utils.formatSectionTitle
 import com.emilioaugust.copypus.utils.formatTime
+import com.emilioaugust.copypus.utils.openClipboardContent
+import com.emilioaugust.copypus.utils.toIcon
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,17 +115,18 @@ fun ClipboardApp(viewModel: MainViewModel) {
     val context = LocalContext.current
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    val clipboardItems by viewModel.items.collectAsState()
+    val clipboardItems by viewModel.visibleItems.collectAsState()
     val filteredItems = clipboardItems.filter { item ->
-        item.type == "IMAGE" ||
-                item.text?.contains(
-                    searchQuery,
-                    ignoreCase = true
-                ) == true
+        item.text?.contains(
+            searchQuery,
+            ignoreCase = true
+        ) == true
     }
     val clipboardHelper = remember { ClipboardManagerHelper(context.applicationContext) }
     val groupedItems = filteredItems.groupBy { formatSectionTitle(it.timestamp, context) }
     var editingItem by remember { mutableStateOf<ClipboardItem?>(null) }
+
+    val selectedIntention by viewModel.selectedIntention.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     var currentSheet by remember { mutableStateOf(AddSheet.NONE) }
@@ -154,7 +158,7 @@ fun ClipboardApp(viewModel: MainViewModel) {
         }},
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.topbar_copypus), color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.app_name), color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold) },
                 actions = {
                     ClipboardTopBarMenu(
                         text = stringResource(R.string.clear_all_btn),
@@ -173,69 +177,149 @@ fun ClipboardApp(viewModel: MainViewModel) {
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
-
-        if (clipboardItems.isEmpty()) {
-            Box(
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = {
+                    searchQuery = it
+                },
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.empty_history),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color.LightGray,
-                    textAlign = TextAlign.Center
-                )
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .padding(
-                        top = paddingValues.calculateTopPadding(),
-                        start = paddingValues.calculateStartPadding(LayoutDirection.Ltr),
-                        end = paddingValues.calculateEndPadding(LayoutDirection.Ltr),
-                        bottom = 0.dp
-                    )
-            ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = {
-                        searchQuery = it
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = 16.dp
-                        ),
-                    placeholder = {
-                        Text(stringResource(R.string.search_title))
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = MaterialTheme.colorScheme.tertiary,
-                        unfocusedTextColor = MaterialTheme.colorScheme.tertiary,
-                        cursorColor = MaterialTheme.colorScheme.tertiary,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                        focusedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        unfocusedPlaceholderColor = Color.Gray
+                        horizontal = 16.dp
                     ),
-                    singleLine = true,
-                    leadingIcon = {
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = null,
-                            tint = Color.Gray
-                        )
-                    },
-                    shape = MaterialTheme.shapes.medium
-                )
+                placeholder = {
+                    Text(stringResource(R.string.search_title))
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = MaterialTheme.colorScheme.tertiary,
+                    unfocusedTextColor = MaterialTheme.colorScheme.tertiary,
+                    cursorColor = MaterialTheme.colorScheme.tertiary,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    focusedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    unfocusedPlaceholderColor = Color.Gray
+                ),
+                singleLine = true,
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = null,
+                        tint = Color.Gray
+                    )
+                },
+                shape = MaterialTheme.shapes.medium
+            )
 
+            Spacer(Modifier.height(8.dp))
+
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+            ) {
+                items(HistoryChip.entries, key = { it.name }) { chip ->
+
+                    val isSelected = selectedIntention == chip
+
+                    val containerColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer
+                        },
+                        animationSpec = tween(durationMillis = 250),
+                        label = "chipContainerColor"
+                    )
+
+                    val labelColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            Color.White
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        },
+                        animationSpec = tween(durationMillis = 250),
+                        label = "chipLabelColor"
+                    )
+
+                    val scale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.05f else 1f,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "chipScale"
+                    )
+
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = {
+                            viewModel.onIntentionSelected(chip)
+                        },
+                        label = {
+                            Text(
+                                text = stringResource(chip.title),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        },
+                        modifier = Modifier
+                            .heightIn(min = 36.dp)
+                            .scale(scale),
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = containerColor,
+                            labelColor = labelColor,
+                            selectedContainerColor = containerColor,
+                            selectedLabelColor = labelColor
+                        ),
+                        shape = MaterialTheme.shapes.medium
+                    )
+                }
+            }
+
+            if (groupedItems.isEmpty()) {
+                if (searchQuery.isNotBlank()) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+
+                        Text(
+                            text = stringResource(R.string.nothing_found),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Spacer(Modifier.height(12.dp))
+
+                        Text(
+                            text = stringResource(R.string.no_items_match_your_search, searchQuery),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Color.Gray,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(paddingValues),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.empty_history),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Color.LightGray,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     groupedItems.forEach { (sectionTitle, sectionItems) ->
@@ -279,7 +363,7 @@ fun ClipboardApp(viewModel: MainViewModel) {
                                             context.getString(R.string.added_to_favorites_text),
                                             Toast.LENGTH_SHORT
                                         ).show()
-                                                 },
+                                    },
                                     onDelete = {
                                         viewModel.deleteItem(item)
                                         scope.launch {
@@ -429,6 +513,8 @@ fun ClipboardItemCard(
     onLongClick: () -> Unit,
     onHide: () -> Unit
 ) {
+    val context = LocalContext.current
+
     var expanded by remember { mutableStateOf(false) }
     var showImageViewer by remember { mutableStateOf(false) }
 
@@ -543,13 +629,8 @@ fun ClipboardItemCard(
                             )
                     ) {
                         Icon(
-                            imageVector = when (type) {
-                                ClipboardType.LINK -> Icons.Default.Link
-                                ClipboardType.CODE -> Icons.Default.Code
-                                ClipboardType.TEXT -> Icons.Default.TextFields
-                                ClipboardType.IMAGE -> Icons.Default.Image
-                            },
-                            contentDescription = null,
+                            imageVector = type.toIcon(),
+                            contentDescription = type.name,
                             tint = MaterialTheme.colorScheme.onTertiary,
                             modifier = Modifier
                                 .padding(16.dp)
@@ -583,8 +664,20 @@ fun ClipboardItemCard(
                                     else
                                         TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.bodyLarge,
+                                    textDecoration = if(type == ClipboardType.LINK ||
+                                        type == ClipboardType.EMAIL) {
+                                        TextDecoration.Underline
+                                    } else {
+                                        null
+                                    },
                                     onTextLayout = { textLayoutResult ->
                                         textLineCount = textLayoutResult.lineCount
+                                    },
+                                    modifier = Modifier.clickable(
+                                        enabled = type == ClipboardType.LINK ||
+                                                type == ClipboardType.EMAIL
+                                    ) {
+                                        openClipboardContent(context, it, type)
                                     }
                                 )
                             }
