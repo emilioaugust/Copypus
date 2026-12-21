@@ -1,4 +1,4 @@
-package com.emilioaugust.copypus.ui.enums
+package com.emilioaugust.copypus.data.enums
 
 enum class ClipboardType {
     LINK,
