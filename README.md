@@ -41,6 +41,10 @@
   <a href="https://github.com/EmilioAugust/Copypus/releases">
   <img src="https://user-images.githubusercontent.com/69304392/148696068-0cfea65d-b18f-4685-82b5-329a330b1c0d.png"
   alt="Get it on GitHub" align="center" height="80" /></a>
+
+  <a href="https://f-droid.org/packages/com.emilioaugust.copypus/">
+      <img src="https://f-droid.org/badge/get-it-on.png"alt="Get it on F-Droid"height="80">
+  </a>
 </div>
 <p align="center"><b>SHA-256 hash of the signing certificate are provided</b> on the <a href="https://github.com/EmilioAugust/Copypus/releases">GitHub releases page</a></p>
 <hr />
